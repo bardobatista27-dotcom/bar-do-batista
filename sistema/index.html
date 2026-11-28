@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Boteco Lá na Roça · Sistema</title>
+<style>html,body{margin:0;height:100%;background:#1a0f08;color:#f4e6c6;font:16px system-ui,sans-serif}p{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;margin:0}</style>
+</head>
+<body>
+<p>Abrindo o sistema…</p>
+<script>
+fetch('../index.html',{cache:'no-cache'}).then(function(r){if(!r.ok)throw r.status;return r.text()}).then(function(t){
+  document.open();document.write(t);document.close();
+}).catch(function(){document.querySelector('p').textContent='Não consegui abrir o sistema. Confira a internet e recarregue a página.'});
+</script>
+</body>
+</html>
