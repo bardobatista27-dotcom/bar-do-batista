@@ -636,6 +636,16 @@ body.cliente #cli{max-width:none;padding:0}
 .cl-acomp .cl-hd{padding-right:0}.cl-acomp .cl-hd h1{color:var(--cl-tx)!important;text-shadow:none!important}
 #cli .cl-acomp main.cl-lista{background:none!important;border:none!important;margin:0!important}
 .pd-pix{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0;padding:8px 10px;border-radius:10px;background:rgba(214,170,96,.14);font-size:14px}.pd-pix .btn{margin-left:auto}.pd-pix.ok{background:rgba(79,160,80,.16)}
+.cl-obra{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:30px 16px;box-sizing:border-box}
+.cl-obra-c{max-width:520px;width:100%;text-align:center;background:var(--cl-card);border-radius:18px;padding:30px 24px 28px;box-shadow:0 14px 40px rgba(0,0,0,.35);position:relative}
+.cl-obra-c::before{content:"";position:absolute;left:14px;right:14px;top:-6px;height:12px;background:var(--corda);border-radius:6px}
+.cl-obra-lg{width:190px;margin:0 auto 8px}.cl-obra-lg .sir{width:100%}
+.cl-obra-tag{display:inline-block;padding:6px 14px;border-radius:20px;background:repeating-linear-gradient(-45deg,#f2c230 0 12px,#2a1a0e 12px 24px);color:#fff;font:800 14px 'Barlow',sans-serif;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px 2px #000,0 0 4px #000}
+.cl-obra h1{margin:14px 0 8px!important;font-size:28px!important;color:var(--cl-tx)!important;text-shadow:1.5px 1.5px 0 rgba(200,135,58,.55)!important}
+.cl-obra p{margin:8px 0;font-size:17px;line-height:1.5;color:var(--cl-tx)}.cl-obra-end{color:var(--cl-mut)!important;font-size:15px!important}
+.cl-obra-bt{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.cl-obra-bt a{display:inline-flex;align-items:center;gap:7px;padding:10px 18px;border-radius:24px;font:700 16px 'Barlow',sans-serif;text-decoration:none}
+.cl-obra-bt .cl-zap{background:#25d366;color:#fff}.cl-obra-bt .cl-ig{background:linear-gradient(45deg,#f09433,#dc2743,#bc1888);color:#fff}
 .cl-pix{display:grid;gap:8px;padding:14px;border:2px solid var(--cl-ac,#4f6f3a);border-radius:12px;background:rgba(79,111,58,.06)}.cl-pix.ok{border-color:#2f8f3a;background:rgba(47,143,58,.1)}.cl-pix-qr{background:#fff;border-radius:10px;padding:8px;width:210px;max-width:70%;margin:4px auto}.cl-pix-qr svg{width:100%;height:auto;display:block}.cl-pix-av{font-size:14px;font-weight:600;color:var(--cl-ac,#4f6f3a)}
 .cl-pend{display:grid;gap:6px;padding:10px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px}
 .cl-mcats button span{display:block}.cl-mcats button span small{opacity:.65;font-weight:500}
@@ -3366,7 +3376,7 @@ const EM_SITE=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.0\.0\.1)$/
 const NO_SISTEMA=/\/sistema(\/|\/index\.html)?$/.test(location.pathname)||PAR.has('sistema');
 /* no site, o endereço principal abre a página dos clientes; o sistema do bar fica em /sistema/ */
 const CLIENTE=PAR.has('mesa')||PAR.has('pedir')||(EM_SITE&&!NO_SISTEMA);
-const ONL_PAD={delivery:false,mesas:false,taxaEnt:5,minimo:0,tempo:'40 a 60 min',whats:'',pix:'',retirada:true,site:'',endereco:'',horario:'',insta:'',cartao:true,pixTipo:'',cidade:'Esmeraldas'};
+const ONL_PAD={delivery:false,mesas:false,taxaEnt:5,minimo:0,tempo:'40 a 60 min',whats:'',pix:'',retirada:true,site:'',endereco:'',horario:'',insta:'',cartao:true,pixTipo:'',cidade:'Esmeraldas',noAr:false};
 const onl=()=>Object.assign({},ONL_PAD,S.config.online||{});
 const ST_TXT={novo:'Novo',aceito:'Aceito',saiu:'Saiu para entrega',entregue:'Entregue',recusado:'Recusado'};
 function siteBase(){
@@ -3397,10 +3407,10 @@ function cardapioPublico(){
 function publicarCardapio(){
   if(!NV.db||!NV.user||!NV.conectado||NV.carregando||CLIENTE)return;
   clearTimeout(NV.pubT);NV.pubT=setTimeout(()=>{
-    const o=onl(),j=JSON.stringify(cardapioPublico()),chave=j+'|'+o.delivery+'|'+o.mesas;
+    const o=onl(),j=JSON.stringify(cardapioPublico()),chave=j+'|'+o.delivery+'|'+o.mesas+'|'+!!o.noAr;
     if(chave===NV.pubUlt)return;NV.pubUlt=chave;
     publicarFotos();
-    NV.db.collection('publico').doc('cardapio').set({j,delivery:!!o.delivery,mesas:!!o.mesas,_t:firebase.firestore.FieldValue.serverTimestamp()}).catch(e=>{NV.pubUlt=null;nvErro(e)});
+    NV.db.collection('publico').doc('cardapio').set({j,delivery:!!o.delivery,mesas:!!o.mesas,noAr:!!o.noAr,_t:firebase.firestore.FieldValue.serverTimestamp()}).catch(e=>{NV.pubUlt=null;nvErro(e)});
   },1500);
 }
 function hashStr(t){let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))|0;return t.length+':'+(h>>>0).toString(36)}
@@ -3464,7 +3474,13 @@ function vPedidos(){
   return`<div class="top"><div><h1>📲 Pedidos online</h1><div class="sub">Delivery pelo link e pedidos feitos pelo QR code das mesas</div></div>${ehSocio(usuarioAtual())?`<button class="btn" onclick="pushModal(mOnline,true)">⚙️ Links, QR codes e taxa</button>`:''}</div>
   ${con?'':`<div class="banner">☁️ <span style="flex:1">Os pedidos online precisam da nuvem conectada neste aparelho.</span></div>`}
   <div class="onl-g" style="margin-bottom:16px">${sw('delivery','🛵 Delivery','link para os clientes pedirem')}${sw('mesas','🍽️ Pedidos pela mesa','QR code em cada mesa')}</div>
+  <label class="pd-sw ${o.noAr?'on':''}" style="margin:-6px 0 16px"><input type="checkbox" ${o.noAr?'checked':''} ${con&&ehSocio(usuarioAtual())?'':'disabled'} onchange="setNoAr(this.checked)"><span class="kn"></span><span><b>🌐 Página do site no ar</b><small>${o.noAr?'🟢 quem abre o site vê o cardápio':'🚧 quem abre o site vê “Em construção”'} · teste o cardápio com ${esc((siteBase()||'').replace(/^https?:\/\//,''))}?pedir</small></span></label>
   ${lista.length?`<div class="pds">${lista.map(cardPedido).join('')}</div>`:`<div class="card"><div class="empty"><b>📭</b>Nenhum pedido no momento.${o.delivery||o.mesas?' Quando chegar um, toca um aviso e ele aparece aqui.':' Ligue o delivery ou os pedidos pela mesa para começar.'}</div></div>`}`;
+}
+async function setNoAr(v){
+  const q=await autoriza('config',v?'Colocar a página do site no ar? Quem abrir o site vai ver o cardápio.':'Voltar a página do site para “Em construção”?',v?'Colocar no ar':'Em construção',true);if(!q){render();return}
+  S.config.online=Object.assign(onl(),{noAr:v});registrar('config',v?'Página do site colocada no ar':'Página do site em construção',q);save();render();
+  toast(v?'🟢 Site no ar':'🚧 Site em construção');
 }
 async function setOnline(k,v){
   const q=await autoriza('config',`${v?'Ligar':'Desligar'} ${k==='delivery'?'o delivery':'os pedidos pela mesa'}?`,v?'Ligar':'Desligar',true);if(!q){render();return}
@@ -3601,6 +3617,7 @@ async function imprimirQRs(){
 }
 
 /* ---------- lado do cliente ---------- */
+const CL_TESTE=PAR.has('pedir')||PAR.has('mesa');
 const CL={fotos:{},fotoP:{},pub:null,cart:[],modo:PAR.has('mesa')?'mesa':'delivery',mesa:parseInt(PAR.get('mesa'))||0,cat:'',pedId:null,ped:null,un:null,ent:'delivery',pag:'Pix',aberto:{delivery:false,mesas:false}};
 function clTela(h){$('#cli').innerHTML=h}
 function clIniciar(){
@@ -3613,12 +3630,27 @@ function clIniciar(){
     catch(e){clTela(`<div class="cl-load">${nvLogo()}<h2>Sem internet</h2><p>Confira a conexão e tente de novo.</p><button class="btn p" onclick="location.reload()">Tentar de novo</button></div>`);return}
     if(!firebase.apps.length)firebase.initializeApp(FB_CFG);NV.db=firebase.firestore();
     NV.db.collection('publico').doc('cardapio').onSnapshot(d=>{
-      if(!d.exists){clTela(`<div class="cl-load">${nvLogo()}<h2>Cardápio ainda não publicado</h2></div>`);return}
-      const x=d.data();try{CL.pub=JSON.parse(x.j)}catch(e){return}if(!CL.pub.nome||/batista/i.test(CL.pub.nome))CL.pub.nome='Boteco Lá na Roça';if(CL.pub.logoV!==2)CL.pub.logo='';CL.aberto={delivery:!!x.delivery,mesas:!!x.mesas};
+      if(!d.exists){if(!CL_TESTE){clConstrucao();return}clTela(`<div class="cl-load">${nvLogo()}<h2>Cardápio ainda não publicado</h2></div>`);return}
+      const x=d.data();if(!x.noAr&&!CL_TESTE){clConstrucao(x);return}try{CL.pub=JSON.parse(x.j)}catch(e){return}if(!CL.pub.nome||/batista/i.test(CL.pub.nome))CL.pub.nome='Boteco Lá na Roça';if(CL.pub.logoV!==2)CL.pub.logo='';CL.aberto={delivery:!!x.delivery,mesas:!!x.mesas};
       document.title=CL.pub.nome+(CL.modo==='mesa'?' · Mesa '+CL.mesa:' · Pedido');
       if(CL.pedId)clAcompanhar(CL.pedId);else clRender();
     },e=>clTela(`<div class="cl-load">${nvLogo()}<h2>Não consegui abrir o cardápio</h2><p>${esc(e.code||'')}</p></div>`));
   })();
+}
+function clConstrucao(x){
+  let P={};try{P=x&&x.j?JSON.parse(x.j):{}}catch(e){}
+  const zap=clZap(P.whats,'Oi! Vi o site do Boteco Lá na Roça 🍻'),insta=P.insta?String(P.insta).replace(/^@/,''):'';
+  document.title='Boteco Lá na Roça · Em construção';document.body.classList.add('cl-obra-on');
+  clTela(`<div class="cl-obra">
+   <div class="cl-obra-c">
+    <div class="cl-obra-lg">${siriemaHTML('cl-lg')}</div>
+    <div class="cl-obra-tag">🚧 Em construção</div>
+    <h1>Acendendo a churrasqueira 🔥</h1>
+    <p>O <b>Boteco Lá na Roça</b> está esquentando a brasa: espetinho no capricho, cerveja trincando de gelada e aquele clima bom de roça.</p>
+    ${P.endereco?`<p class="cl-obra-end">📍 ${esc(P.endereco)}</p>`:'<p class="cl-obra-end">📍 Taquaras · Esmeraldas - MG</p>'}
+    ${zap||insta?`<div class="cl-obra-bt">${zap?`<a class="cl-zap" href="${zap}" target="_blank" rel="noopener">${ICO_ZAP}WhatsApp</a>`:''}${insta?`<a class="cl-ig" href="https://instagram.com/${esc(insta)}" target="_blank" rel="noopener">📸 @${esc(insta)}</a>`:''}</div>`:''}
+   </div>
+  </div>`);
 }
 const clProd=id=>CL.pub.prods.find(p=>p.id===id);
 const clFoto=p=>FOTOS[p.foto]?`<div class="cl-ph f-${p.foto}"></div>`:p.foto==='@'?(CL.fotos[p.id]?`<div class="cl-ph" style="background-image:url('${CL.fotos[p.id]}')"></div>`:`<div class="cl-ph ico" data-foto="${p.id}"><span>${catIco(p.cat)}</span></div>`):p.foto?`<div class="cl-ph" style="background-image:url('${p.foto}')"></div>`:`<div class="cl-ph ico"><span>${catIco(p.cat)}</span></div>`;
@@ -3753,6 +3785,7 @@ const ICO_CASA='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentCol
 const ICO_PED='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>';
 function clFormasPag(P){return(P.pix?['Pix']:[]).concat(['Dinheiro'],P.cartao===false?[]:['Cartão'])}
 function clRotPag(x,ent){return x==='Pix'?'⚡ Pix pelo site':x==='Dinheiro'?'💵 Dinheiro '+(ent===false?'no balcão':'na entrega'):'💳 Cartão '+(ent===false?'no balcão':'na entrega')}
+const ICO_ZAP='<svg class="ic-zap" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.5-.3z"/></svg>';
 const ICO_PERFIL='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>';
 const ICO_INFO='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>';
 function clMInfo(){
