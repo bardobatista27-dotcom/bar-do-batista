@@ -646,6 +646,11 @@ body.cliente #cli{max-width:none;padding:0}
 .cl-obra-bt{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
 .cl-obra-bt a{display:inline-flex;align-items:center;gap:7px;padding:10px 18px;border-radius:24px;font:700 16px 'Barlow',sans-serif;text-decoration:none}
 .cl-obra-bt .cl-zap{background:#25d366;color:#fff}.cl-obra-bt .cl-ig{background:linear-gradient(45deg,#f09433,#dc2743,#bc1888);color:#fff}
+.cl-pontos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.cl-pontos button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:12px;border:2px solid var(--line);background:none;color:inherit;font:600 14px 'Barlow',sans-serif;cursor:pointer}
+.cl-pontos button.on{border-color:var(--red,#4f6f3a);background:rgba(79,111,58,.12)}
+.cl-pontos i{width:46px;height:28px;border-radius:14px/12px;border:4px solid #5a3519;box-sizing:border-box}
+.cl-pontos .pt-m{background:radial-gradient(ellipse at center,#c2273a 0 55%,#a5523b 75%)}.cl-pontos .pt-a{background:radial-gradient(ellipse at center,#e07a7a 0 35%,#b77a52 60%)}.cl-pontos .pt-b{background:radial-gradient(ellipse at center,#9a6a45 0 40%,#7a4d2d 75%)}
 .cl-pix{display:grid;gap:8px;padding:14px;border:2px solid var(--cl-ac,#4f6f3a);border-radius:12px;background:rgba(79,111,58,.06)}.cl-pix.ok{border-color:#2f8f3a;background:rgba(47,143,58,.1)}.cl-pix-qr{background:#fff;border-radius:10px;padding:8px;width:210px;max-width:70%;margin:4px auto}.cl-pix-qr svg{width:100%;height:auto;display:block}.cl-pix-av{font-size:14px;font-weight:600;color:var(--cl-ac,#4f6f3a)}
 .cl-pend{display:grid;gap:6px;padding:10px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px}
 .cl-mcats button span{display:block}.cl-mcats button span small{opacity:.65;font-weight:500}
@@ -889,7 +894,7 @@ async function liberaSemEstoque(fs,oque){
 async function clicarProd(pid){
   const p=prodById(pid),c=getC(UI.comandaId);
   if(!p.preco){toast(`💲 ${esc(p.nome)} está sem preço — defina antes de lançar`,'amb');mProd(pid);return}
-  if((p.adicionais&&p.adicionais.length)||p.escolha){UI.op={pid,qtd:1,sel:[],obs:'',esc:p.escolha?p.escolha.opcoes.map(()=>0):null};pushModal(mOpcoes);return}
+  if((p.adicionais&&p.adicionais.length)||p.escolha||pedePonto(p)){UI.op={pid,qtd:1,sel:[],obs:'',ponto:pedePonto(p)?'Ao ponto':'',esc:p.escolha?p.escolha.opcoes.map(()=>0):null};pushModal(mOpcoes);return}
   if(!await liberaSemEstoque(faltas(baixasDe(p),1),'1× '+p.nome))return;
   const neg=lancar(c,p,1,[],UI.alvo,'');
   const pr=c.pessoas.find(x=>x.id===UI.alvo);
@@ -909,6 +914,7 @@ function mOpcoes(){
    <p class="help">Pode repetir o mesmo (ex.: 2 de boi). O preço muda sozinho pela quantidade.</p></div>`:''}
   ${(p.adicionais||[]).length?`<h3 style="margin-top:12px">Adicionais / opções</h3>
   ${p.adicionais.map((a,i)=>`<label class="sw" style="padding:9px 0;border-bottom:1px solid var(--line)"><input type="checkbox" ${o.sel.includes(i)?'checked':''} onchange="toggleSel(UI.op.sel,${i});refresh()"> <span style="flex:1">${esc(a.nome)}</span> <b class="amb">${+a.preco?'+ '+R(a.preco):'grátis'}</b></label>`).join('')}`:''}
+  ${o.ponto?`<h3 style="margin-top:12px">🥩 Ponto da carne</h3><div class="cl-pontos">${PONTOS.map(x=>`<button class="${o.ponto===x?'on':''}" onclick="UI.op.ponto='${x}';refresh()"><i class="pt-${x==='Mal passada'?'m':x==='Ao ponto'?'a':'b'}"></i>${x}</button>`).join('')}</div>`:''}
   <div class="grid g2" style="margin-top:14px">
    <label class="f">Quantidade<div class="qt" style="width:fit-content"><button onclick="UI.op.qtd=Math.max(1,UI.op.qtd-1);refresh()">−</button><span style="min-width:40px;font-size:16px">${o.qtd}</span><button onclick="UI.op.qtd++;refresh()">+</button></div></label>
    <label class="f">Observação<input value="${esc(o.obs)}" oninput="UI.op.obs=this.value" placeholder="Ex.: sem gelo"></label>
@@ -920,8 +926,8 @@ async function confirmarOpcoes(){
   const o=UI.op,p=prodById(o.pid),c=getC(UI.comandaId);
   if(p.escolha&&!o.esc.some(n=>n>0)){toast('Escolha pelo menos 1','bad');return}
   if(!await liberaSemEstoque(faltas(baixasDe(p,o.sel,o.esc),o.qtd),o.qtd+'× '+p.nome))return;
-  const neg=lancar(c,p,o.qtd,o.sel,UI.alvo,o.obs.trim(),o.esc);
-  popModal(true);toast(`+${o.qtd} ${esc(p.nome)}`);
+  const neg=lancar(c,p,o.qtd,o.sel,UI.alvo,[o.ponto?'Carne '+o.ponto.toLowerCase():'',o.obs.trim()].filter(Boolean).join(' · '),o.esc);
+  popModal(true);toast(`+${o.qtd} ${esc(p.nome)}${o.ponto?' · '+o.ponto.toLowerCase():''}`);
   if(neg.length)toast('⚠️ Estoque negativo: '+neg.map(esc).join(', '),'amb');
   render();
 }
@@ -1742,6 +1748,7 @@ function mProdF(){
     <label class="f">Categoria<input list="dlPc" value="${esc(f.cat)}" oninput="UI.pf.cat=this.value"><datalist id="dlPc">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>
     <label class="f">Preço de venda (R$)${f.escolha?`<input disabled value="pela quantidade ↓">`:`<input inputmode="decimal" value="${f.preco===''||!f.preco?'':N(f.preco,2)}" oninput="UI.pf.preco=num(this.value);updProd()">`}</label>
     <label class="f" style="grid-column:1/-1">Descrição (aparece no cardápio)<input value="${esc(f.desc||'')}" oninput="UI.pf.desc=this.value" placeholder="Ex.: Acompanha farofa e vinagrete."></label>
+    <label class="f">🥩 Perguntar o ponto da carne?<select onchange="UI.pf.ponto=this.value;refresh()"><option value="" ${!f.ponto?'selected':''}>Automático (${pedePonto(Object.assign({},f,{ponto:''}))?'sim, é carne':'não'})</option><option value="sim" ${f.ponto==='sim'?'selected':''}>Sim, perguntar</option><option value="nao" ${f.ponto==='nao'?'selected':''}>Não perguntar</option></select></label>
     <label class="f">Só em um dia?<select onchange="UI.pf.dia=this.value">${['','Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo','Fim de semana'].map(d=>`<option value="${d}" ${(f.dia||'')===d?'selected':''}>${d||'Todos os dias'}</option>`).join('')}</select></label>
    </div></div>
   <div class="sec"><h3>🧪 Ficha técnica — o que sai do estoque a cada venda</h3>
@@ -3391,6 +3398,8 @@ function qrSvg(txt,cel=5){const q=qrcode(0,'M');q.addData(txt);q.make();return q
 function qrPng(txt,tam=8){const q=qrcode(0,'M');q.addData(txt);q.make();return q.createDataURL(tam,tam*2)}
 
 /* ---------- cardápio público (o que o cliente vê) ---------- */
+const RX_CARNE=/\bboi\b|bovin|carne(?! de sol)|picanha|contra.?fil|alcatra|maminha|fraldinha|costel|cupim|bife|kafta|fil[eé] mignon|mignon|churrasco|misto|mista/i;
+function pedePonto(p){if(p.ponto==='sim')return true;if(p.ponto==='nao')return false;return RX_CARNE.test(p.nome+' '+(p.escolha?p.escolha.opcoes.map(o=>o.nome).join(' '):''))}
 function cardapioPublico(){
   const o=onl();
   const ordem=Object.keys(CAT_ICO);
@@ -3398,6 +3407,7 @@ function cardapioPublico(){
     const f=FOTOS[p.foto]?p.foto:(p.foto&&p.foto.startsWith('data:')&&p.foto.length<950000?'@':'');
     const r={id:p.id,nome:p.nome,cat:p.cat||'Outros',preco:+p.preco,desc:p.desc||'',foto:f,dia:p.dia||''};
     if(p.adicionais&&p.adicionais.length)r.adic=p.adicionais.map(a=>({nome:a.nome,preco:+a.preco||0}));
+    if(pedePonto(p))r.ponto=1;
     if(p.escolha)r.esc={nomeSing:p.escolha.nomeSing||'item',nomePlural:p.escolha.nomePlural||'itens',max:+p.escolha.max||1,precos:p.escolha.precos||[],opcoes:p.escolha.opcoes.map(x=>x.nome)};
     return r});
   prods.sort((a,b)=>{const ia=ordem.indexOf(a.cat),ib=ordem.indexOf(b.cat);return (ia<0?99:ia)-(ib<0?99:ib)});
@@ -3803,7 +3813,7 @@ function clMInfo(){
   </div>
   <div class="mf"><button class="btn p" onclick="popModal()">Ver cardápio</button></div>`;
 }
-function clAbrirProd(id){const p=clProd(id);CL.op={pid:id,qtd:1,sel:[],esc:p.esc?p.esc.opcoes.map(()=>0):null,obs:''};if(p.esc)CL.op.esc[0]=1;pushModal(clMProd);clCarregarFotos()}
+function clAbrirProd(id){const p=clProd(id);CL.op={pid:id,qtd:1,sel:[],esc:p.esc?p.esc.opcoes.map(()=>0):null,obs:'',ponto:p.ponto?(clPerfil().ponto||'Ao ponto'):''};if(p.esc)CL.op.esc[0]=1;pushModal(clMProd);clCarregarFotos()}
 function clMProd(){
   const o=CL.op,p=clProd(o.pid);const n=o.esc?o.esc.reduce((s,x)=>s+x,0):0;
   const pr=clPrecoItem(o);
@@ -3812,12 +3822,13 @@ function clMProd(){
    ${p.esc?`<div class="sec"><b>Escolha ${p.esc.max>1?'até '+p.esc.max+' '+esc(p.esc.nomePlural):'o '+esc(p.esc.nomeSing)}</b><div class="mut" style="font-size:13px;margin-bottom:6px">${p.esc.precos.map((v,i)=>`${i+1} ${i?esc(p.esc.nomePlural):esc(p.esc.nomeSing)}: ${R(v)}`).join(' · ')}</div>
      ${p.esc.opcoes.map((nm,i)=>`<div class="cl-op"><span>${esc(nm)}</span><span class="cl-st"><button onclick="CL.op.esc[${i}]=Math.max(0,CL.op.esc[${i}]-1);refresh()">−</button><b>${o.esc[i]}</b><button ${n>=p.esc.max?'disabled':''} onclick="CL.op.esc[${i}]++;refresh()">+</button></span></div>`).join('')}</div>`:''}
    ${p.adic&&p.adic.length?`<div class="sec"><b>Adicionais</b>${p.adic.map((a,i)=>`<label class="cl-op"><span><input type="checkbox" ${o.sel.includes(i)?'checked':''} onchange="CL.op.sel=this.checked?[...CL.op.sel,${i}]:CL.op.sel.filter(x=>x!==${i});refresh()"> ${esc(a.nome)}</span><span>${a.preco?'+ '+R(a.preco):''}</span></label>`).join('')}</div>`:''}
-   <label class="f">Alguma observação?<input id="clObs" value="${esc(o.obs)}" maxlength="120" placeholder="Ex.: sem cebola, bem passado…" oninput="CL.op.obs=this.value"></label>
+   ${p.ponto?`<div class="sec"><b>🥩 Ponto da carne</b><div class="cl-pontos">${PONTOS.map(x=>`<button class="${o.ponto===x?'on':''}" onclick="CL.op.ponto='${x}';refresh()"><i class="pt-${x==='Mal passada'?'m':x==='Ao ponto'?'a':'b'}"></i>${x}</button>`).join('')}</div></div>`:''}
+   <label class="f">Alguma observação?<input id="clObs" value="${esc(o.obs)}" maxlength="120" placeholder="Ex.: sem cebola, capricha na farofa…" oninput="CL.op.obs=this.value"></label>
    <div class="cl-mf"><span class="cl-st big"><button onclick="CL.op.qtd=Math.max(1,CL.op.qtd-1);refresh()">−</button><b>${o.qtd}</b><button onclick="CL.op.qtd++;refresh()">+</button></span>
    <button class="btn p" ${p.esc&&!n?'disabled':''} onclick="clAdd()">Adicionar · ${R(pr*o.qtd)}</button></div></div>`;
 }
-function clAdd(){const o=CL.op;const k=JSON.stringify([o.pid,o.sel.slice().sort(),o.esc,o.obs.trim()]);const ex=CL.cart.find(i=>i.k===k);if(ex)ex.qtd+=o.qtd;else CL.cart.push({k,pid:o.pid,qtd:o.qtd,sel:o.sel.slice(),esc:o.esc&&o.esc.slice(),obs:o.obs.trim()});popModal(true);clRender();toast('Adicionado ao pedido 👍')}
-function clDetalhe(i){const p=clProd(i.pid);if(!p)return'';return[...(i.esc&&p.esc?p.esc.opcoes.map((nm,k)=>i.esc[k]?(i.esc[k]>1?i.esc[k]+'× ':'')+nm:'').filter(Boolean):[]),...(i.sel||[]).map(k=>(p.adic||[])[k]?.nome).filter(Boolean)].join(', ')}
+function clAdd(){const o=CL.op;const k=JSON.stringify([o.pid,o.sel.slice().sort(),o.esc,o.obs.trim(),o.ponto||'']);const ex=CL.cart.find(i=>i.k===k);if(ex)ex.qtd+=o.qtd;else CL.cart.push({k,pid:o.pid,qtd:o.qtd,sel:o.sel.slice(),esc:o.esc&&o.esc.slice(),obs:o.obs.trim(),ponto:o.ponto||''});if(o.ponto){const pf=clPerfil();if(pf.ponto!==o.ponto&&clTemPerfil()){pf.ponto=o.ponto;clSalvarPerfil(pf)}}popModal(true);clRender();toast('Adicionado ao pedido 👍')}
+function clDetalhe(i){const p=clProd(i.pid);if(!p)return'';return[...(i.esc&&p.esc?p.esc.opcoes.map((nm,k)=>i.esc[k]?(i.esc[k]>1?i.esc[k]+'× ':'')+nm:'').filter(Boolean):[]),...(i.sel||[]).map(k=>(p.adic||[])[k]?.nome).filter(Boolean),...(i.ponto?['🥩 '+i.ponto]:[])].join(', ')}
 function clMCarrinho(){
   const P=CL.pub,sub=clSub(),dl=CL.modo==='delivery',ent=dl&&CL.ent==='delivery',taxa=ent?P.taxaEnt:0,tot=sub+taxa;
   const f=CL.f||(CL.f=clFormDoPerfil());const perf=clPerfil();if(!clFormasPag(P).includes(CL.pag))CL.pag=clFormasPag(P)[0];
@@ -3834,7 +3845,6 @@ function clMCarrinho(){
     ${CL.pag==='Dinheiro'?`<label class="f">Troco para quanto?<input type="number" value="${esc(f.troco||'')}" oninput="CL.f.troco=this.value" placeholder="Deixe vazio se não precisar"></label>`:''}
     ${CL.pag==='Pix'?`<p class="help">Depois de enviar, aparece o QR code e o Pix copia e cola com o valor certinho. O bar confirma o pagamento e você vê aqui.</p>`:`<p class="help">Você paga ${ent?'ao entregador':'no balcão'}.</p>`}
    </div>`:`<label class="f">Seu nome<input value="${esc(f.nome||'')}" oninput="CL.f.nome=this.value" autocomplete="given-name" placeholder="Assim seu pedido fica na sua conta"></label><p class="help" style="margin-top:-4px">Cada pessoa da mesa pode pedir com o próprio nome — na hora de pagar, a conta já sai separada.</p>`}
-  ${CL.cart.some(i=>{const p=clProd(i.pid);return p&&/espet|carne|picanha|contra|costel|bife|churras/i.test(p.nome+' '+p.cat)})?`<div style="margin:10px 0 4px"><b>🥩 Ponto da carne</b></div><div class="chips"><button class="tg ${!f.ponto?'on':''}" onclick="CL.f.ponto='';refresh()">Tanto faz</button>${PONTOS.map(x=>`<button class="tg ${f.ponto===x?'on':''}" onclick="CL.f.ponto='${x}';refresh()">${x}</button>`).join('')}</div>`:''}
   <label class="f">Observação do pedido<input value="${esc(f.obs||'')}" maxlength="200" oninput="CL.f.obs=this.value"></label>
   ${dl?`<label class="sw" style="margin:2px 0 8px"><input type="checkbox" ${f.salvar!==false?'checked':''} onchange="CL.f.salvar=this.checked"> Lembrar meus dados neste aparelho para o próximo pedido</label>`:''}
   <div class="tl"><span class="mut">Itens</span><span>${R(sub)}</span></div>${taxa?`<div class="tl"><span class="mut">Entrega</span><span>${R(taxa)}</span></div>`:''}
@@ -3848,14 +3858,14 @@ async function clEnviar(){
   if(!clAberto()){er.textContent='Os pedidos foram fechados agora há pouco.';return}
   if(dl&&(!String(f.nome||'').trim()||String(f.fone||'').replace(/\D/g,'').length<10)){er.textContent='Preencha seu nome e WhatsApp com DDD.';return}
   if(ent&&String(f.end||'').trim().length<6){er.textContent='Preencha o endereço com número.';return}
-  const itens=CL.cart.map(i=>{const p=clProd(i.pid);return{pid:i.pid,nome:p?p.nome:'',qtd:i.qtd,sel:i.sel||[],esc:i.esc||null,obs:i.obs||'',detalhe:clDetalhe(i),preco:r2(clPrecoItem(i))}});
+  const itens=CL.cart.map(i=>{const p=clProd(i.pid);return{pid:i.pid,nome:p?p.nome:'',qtd:i.qtd,sel:i.sel||[],esc:i.esc||null,obs:[i.ponto?'Carne '+i.ponto.toLowerCase():'',i.obs||''].filter(Boolean).join(' · '),detalhe:clDetalhe(i),preco:r2(clPrecoItem(i))}});
   const doc={tipo:CL.modo==='mesa'?'mesa':ent?'delivery':'retirada',mesa:CL.modo==='mesa'?CL.mesa:null,nome:String(f.nome||'').trim().slice(0,60),fone:String(f.fone||'').trim().slice(0,30),
     endereco:ent?String(f.end||'').trim().slice(0,200):'',ref:ent?String(f.ref||'').trim().slice(0,120):'',pagamento:dl?(CL.pag==='Pix'?'Pix pelo site':CL.pag+(ent?' na entrega':' no balcão')):'',troco:dl&&CL.pag==='Dinheiro'&&+f.troco?+f.troco:0,
-    obs:[f.ponto&&CL.cart.some(i=>{const p=clProd(i.pid);return p&&/espet|carne|picanha|contra|costel|bife|churras/i.test(p.nome+' '+p.cat)})?'Carne '+f.ponto.toLowerCase():'',String(f.obs||'').trim()].filter(Boolean).join(' · ').slice(0,200),itens,status:'novo',criado:firebase.firestore.FieldValue.serverTimestamp(),total:r2(clSub()+(ent?P.taxaEnt:0))};
+    obs:String(f.obs||'').trim().slice(0,200),itens,status:'novo',criado:firebase.firestore.FieldValue.serverTimestamp(),total:r2(clSub()+(ent?P.taxaEnt:0))};
   const b=$('#clEnv');b.disabled=true;b.textContent='Enviando…';
   try{const r=await NV.db.collection('pedidos').add(doc);
     try{const L=clMeusPeds();L.unshift({id:r.id,t:Date.now(),tipo:doc.tipo,mesa:doc.mesa,total:doc.total,resumo:itens.map(i=>i.qtd+'× '+i.nome).join(', ').slice(0,90)});localStorage.setItem(PEDS_K,JSON.stringify(L.slice(0,15)))}catch(e){}
-    if(dl&&f.salvar!==false){const p=clPerfil();p.nome=doc.nome||p.nome;p.fone=doc.fone||p.fone;p.pag=CL.pag;if(f.ponto!==undefined)p.ponto=f.ponto||'';if(ent&&doc.endereco){let ix=p.ends.findIndex(e=>e.end.trim().toLowerCase()===doc.endereco.toLowerCase());if(ix<0){p.ends.push({apelido:p.ends.length?'':'Casa',end:doc.endereco,ref:doc.ref});ix=p.ends.length-1}else p.ends[ix].ref=doc.ref;p.endSel=ix}clSalvarPerfil(p)}
+    if(dl&&f.salvar!==false){const p=clPerfil();p.nome=doc.nome||p.nome;p.fone=doc.fone||p.fone;p.pag=CL.pag;if(ent&&doc.endereco){let ix=p.ends.findIndex(e=>e.end.trim().toLowerCase()===doc.endereco.toLowerCase());if(ix<0){p.ends.push({apelido:p.ends.length?'':'Casa',end:doc.endereco,ref:doc.ref});ix=p.ends.length-1}else p.ends[ix].ref=doc.ref;p.endSel=ix}clSalvarPerfil(p)}
     CL.f=null;CL.cart=[];CL.pedId=r.id;try{localStorage.setItem('bdb_cli_ped',r.id)}catch(e){}UI.modals=[];refresh();clAcompanhar(r.id)}
   catch(e){b.disabled=false;b.textContent='Enviar pedido 🚀';er.textContent=e&&e.code==='permission-denied'?'Os pedidos estão fechados agora.':'Não consegui enviar. Confira a internet e tente de novo.'}
 }
